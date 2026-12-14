@@ -1,0 +1,66 @@
+// Controle de fluxo no Uranio:
+// - `if` / `else` como expressão
+// - `for` com ranges exclusivos (`0..5`) e inclusivos (`1..=5`)
+// - `while`, `continue` e `loop` retornando valor via `break expr;`
+
+fun abs_val(n: i64): i64 {
+    if n < 0 { -n } else { n }
+}
+
+fun sum_range_inclusive(limit: i64): i64 {
+    let total = 0;
+    for i in 1..=limit {
+        total += i;
+    }
+    total
+}
+
+fun first_multiple_above(step: i64, threshold: i64): i64 {
+    let current = 0;
+    const found = loop {
+        current += step;
+        if current <= threshold {
+            continue;
+        }
+        break current; // `loop` pode devolver um valor pelo `break`!
+    };
+    found
+}
+
+fun main() {
+    // `if`/`else` como expressão atribuída a uma `const`
+    const temp = -12;
+    const label = if temp < 0 {
+        "abaixo de zero"
+    } else {
+        "positivo"
+    };
+
+    print("abs(-12) = ");
+    println(abs_val(temp));
+    print("status = ");
+    println(label);
+
+    // Soma 1 + 2 + ... + 10 = 55
+    const s = sum_range_inclusive(10);
+    print("soma 1..=10 = ");
+    println(s);
+    assert(s == 55);
+
+    // Primeiro múltiplo de 7 acima de 50 -> 56
+    const mult = first_multiple_above(7, 50);
+    print("primeiro multiplo de 7 > 50 = ");
+    println(mult);
+    assert(mult == 56);
+
+    // `for` exclusivo (0..5 imprime 0, 1, 2, 3, 4)
+    let evens = 0;
+    for i in 0..10 {
+        if i % 2 == 0 {
+            evens += 1;
+        }
+    }
+    print("pares em 0..10 = ");
+    println(evens);
+    assert(evens == 5);
+}

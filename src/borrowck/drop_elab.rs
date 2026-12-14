@@ -43,9 +43,16 @@ pub fn elaborate_drops(types: &TypeArena, body: &mut Body, moves: &MoveAnalysis)
         for stmt in &stmts {
             if let StatementKind::StorageDead(local) = stmt.kind {
                 let ty = body.locals[local.0].ty;
+                // Se houve apenas partial moves de campos de struct (sem uninit do local inteiro),
+                // tratamos campo-a-campo sem precisar de drop flag do struct inteiro.
+                let has_partial_move = state
+                    .moved_places
+                    .keys()
+                    .any(|p| p.local == local && !p.projection.is_empty());
                 if needs_drop(types, ty)
                     && state.is_maybe_init(local)
                     && !state.is_definitely_init(local)
+                    && !(has_partial_move && !state.maybe_uninit.contains(&local))
                 {
                     needs_flag.entry(local).or_insert_with(|| {
                         let flag_id = LocalId(body.locals.len());
@@ -143,19 +150,43 @@ pub fn elaborate_drops(types: &TypeArena, body: &mut Body, moves: &MoveAnalysis)
         let orig_term = body.basic_blocks[cur_bb].terminator.clone();
 
         for stmt in orig_stmts {
-            let mut drop_action = None;
+            let mut drop_places: Vec<(Place, Option<LocalId>)> = Vec::new();
             if let StatementKind::StorageDead(local) = stmt.kind {
                 let ty = body.locals[local.0].ty;
                 if needs_drop(types, ty) && state.is_maybe_init(local) {
+                    let has_partial_move = state
+                        .moved_places
+                        .keys()
+                        .any(|p| p.local == local && !p.projection.is_empty());
+
                     if state.is_definitely_init(local) {
-                        drop_action = Some((local, None));
+                        drop_places.push((Place::from_local(local), None));
+                    } else if has_partial_move && !state.maybe_uninit.contains(&local) {
+                        // Partial move em struct: dropa apenas os campos ainda inicializados!
+                        if let Type::Struct(sid) = *types.get(ty) {
+                            let fields = &types.structs[sid.0].fields;
+                            for (fidx, fdef) in fields.iter().enumerate().rev() {
+                                if !needs_drop(types, fdef.ty) {
+                                    continue;
+                                }
+                                let field_place =
+                                    Place::from_local(local).project(PlaceElem::Field(fidx));
+                                let field_moved = state
+                                    .moved_places
+                                    .keys()
+                                    .any(|mp| mp.overlaps(&field_place));
+                                if !field_moved {
+                                    drop_places.push((field_place, None));
+                                }
+                            }
+                        }
                     } else if let Some(&flag_id) = needs_flag.get(&local) {
-                        drop_action = Some((local, Some(flag_id)));
+                        drop_places.push((Place::from_local(local), Some(flag_id)));
                     }
                 }
             }
 
-            if let Some((local, maybe_flag)) = drop_action {
+            for (drop_place, maybe_flag) in drop_places {
                 let span = stmt.span;
                 let cont_bb = BasicBlockId(body.basic_blocks.len());
                 body.basic_blocks.push(BasicBlockData {
@@ -169,7 +200,7 @@ pub fn elaborate_drops(types: &TypeArena, body: &mut Body, moves: &MoveAnalysis)
                         statements: Vec::new(),
                         terminator: Terminator {
                             kind: TerminatorKind::Drop {
-                                place: Place::from_local(local),
+                                place: drop_place,
                                 target: cont_bb,
                             },
                             span,
@@ -186,7 +217,7 @@ pub fn elaborate_drops(types: &TypeArena, body: &mut Body, moves: &MoveAnalysis)
                 } else {
                     body.basic_blocks[cur_bb].terminator = Terminator {
                         kind: TerminatorKind::Drop {
-                            place: Place::from_local(local),
+                            place: drop_place,
                             target: cont_bb,
                         },
                         span,

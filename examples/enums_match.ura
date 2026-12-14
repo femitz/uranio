@@ -1,0 +1,51 @@
+// Tipos Algébricos (`enum` com payloads) e `match` exaustivo:
+// - Modelagem de erros sem exceções (estilo `Result`)
+// - Métodos em `impl` sobre `enum` (recebendo `self` por valor / move)
+
+enum DivResult {
+    Ok(f64),
+    DivByZero,
+}
+
+enum Operation {
+    Add(f64, f64),
+    Sub(f64, f64),
+    Mul(f64, f64),
+    Div(f64, f64),
+}
+
+impl Operation {
+    fun eval(self): DivResult {
+        match self {
+            Operation::Add(a, b) => DivResult::Ok(a + b),
+            Operation::Sub(a, b) => DivResult::Ok(a - b),
+            Operation::Mul(a, b) => DivResult::Ok(a * b),
+            Operation::Div(a, b) => {
+                if b == 0.0 {
+                    DivResult::DivByZero
+                } else {
+                    DivResult::Ok(a / b)
+                }
+            }
+        }
+    }
+}
+
+fun print_result(res: DivResult): void {
+    match res {
+        DivResult::Ok(value) => {
+            print("Resultado: ");
+            println(value);
+        }
+        DivResult::DivByZero => {
+            println("Erro: divisao por zero!");
+        }
+    };
+}
+
+fun main() {
+    print_result(Operation::Add(12.5, 7.5).eval());
+    print_result(Operation::Mul(6.0, 7.0).eval());
+    print_result(Operation::Div(10.0, 4.0).eval());
+    print_result(Operation::Div(10.0, 0.0).eval());
+}

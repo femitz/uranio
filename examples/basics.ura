@@ -1,0 +1,56 @@
+// Fundamentos do Uranio:
+// - `const` (imutável) vs `let` (mutável)
+// - Tipos primitivos, apelidos (`int` = `i64`, `float` = `f64`) e literais
+// - Conversão explícita com `as` (sem coerção implícita silenciosa)
+// - `print` e `println`
+
+const APP_VERSION: i64 = 1;
+
+fun add(a: i64, b: i64): i64 {
+    a + b // última expressão sem `;` é o retorno implícito
+}
+
+fun main() {
+    // Variáveis imutáveis com `const` (tipo inferido ou anotado)
+    const name = "Uranio";
+    const year: int = 2026;
+    const pi: float = 3.14159;
+    const flag = true;
+    const letter = 'U';
+
+    // Variáveis mutáveis com `let`
+    let score = 10;
+    score += 15;
+    score *= 2;
+
+    // Conversão explícita com `as`
+    const half = (score as f64) / 2.0;
+
+    // Operadores bitwise e lógicos
+    const mask = (0b1010 & 0b1100) | 0b0001; // 0b1001 = 9
+    const is_valid = flag && (score == 50);
+
+    print("Linguagem: ");
+    println(&name);
+    print("Versao: ");
+    println(APP_VERSION);
+    print("Ano: ");
+    println(year);
+    print("Letra: ");
+    println(letter);
+    print("Pi: ");
+    println(pi);
+    print("Score: ");
+    println(score);
+    print("Metade (f64): ");
+    println(half);
+    print("Mascara bitwise: ");
+    println(mask);
+    print("Valido? ");
+    println(is_valid);
+    print("Soma: ");
+    println(add(score, mask));
+
+    assert(is_valid);
+    assert(mask == 9);
+}

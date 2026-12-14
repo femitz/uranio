@@ -1,0 +1,68 @@
+// Guia prático de Ownership, Moves, Borrow Checker NLL e Drop Elaboration
+// Experimente também rodar: `uranio dump-mir examples/ownership_borrows.ura`
+
+struct Point {
+    x: i64,
+    y: i64,
+}
+
+struct User {
+    name: string,
+    age: i64,
+}
+
+fun show_borrowed(s: &string): void {
+    print("[borrow] ");
+    println(s);
+}
+
+fun take_ownership(s: string): void {
+    print("[owned] ");
+    println(s);
+    // `s` é liberado automaticamente ao sair desta função (`drop`)
+}
+
+fun conditional_move(should_consume: bool): void {
+    const msg = "string com drop flag condicional";
+    if should_consume {
+        // Neste ramo, `msg` é movida para `take_ownership` (sem double free!)
+        take_ownership(msg);
+    }
+    // No outro ramo, o compilador gera uma drop flag e libera `msg` aqui automaticamente
+}
+
+fun main() {
+    // 1. Empréstimo compartilhado (`&string`) permite usar várias vezes sem mover
+    const lang = "Uranio";
+    show_borrowed(&lang);
+    show_borrowed(&lang);
+
+    // 2. Reinicialização de variável `let` após `move`
+    let greeting = "Ola";
+    take_ownership(greeting);   // `greeting` foi movida
+    greeting = "Bem-vindo!";    // reinicializada -> volta a ser válida!
+    take_ownership(greeting);
+
+    // 3. Empréstimos mutáveis DISJUNTOS em campos diferentes de um struct
+    let p = Point { x: 10, y: 20 };
+    const rx = &mut p.x;
+    const ry = &mut p.y;        // válido! `p.x` e `p.y` não se sobrepõem
+    *rx += 5;
+    *ry *= 2;
+    // NLL encerra `rx` e `ry` no último uso acima -> podemos ler `p` livremente:
+    print("Point = ");
+    print(p.x);
+    print(", ");
+    println(p.y);
+    assert(p.x == 15 && p.y == 40);
+
+    // 4. Partial move: mover `user.name` ainda permite ler `user.age`
+    const user = User { name: "Ada", age: 36 };
+    take_ownership(user.name);
+    print("Idade (campo nao movido): ");
+    println(user.age);
+
+    // 5. Drop condicional em runtime via drop flag gerada no MIR
+    conditional_move(true);
+    conditional_move(false);
+}

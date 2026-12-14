@@ -1,0 +1,12 @@
+// Erro esperado: E0305 — tentativa de mutar ou fazer `&mut` em variável `const`
+// Teste com: `uranio check examples/errors/immutable_const.ura`
+
+fun bump(n: &mut i64): void {
+    *n += 1;
+}
+
+fun main() {
+    const x = 10;   // `const` é imutável (para mutar, use `let`)
+    x = 20;         // ERRO E0305: não pode reatribuir variável `const`
+    bump(&mut x);   // ERRO E0305: não pode emprestar `const` como `&mut`
+}

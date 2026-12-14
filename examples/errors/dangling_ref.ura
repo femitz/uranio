@@ -1,0 +1,14 @@
+// Erro esperado: E0304 — dangling reference (`inner` morre antes do último uso de `r`)
+// Teste com: `uranio check examples/errors/dangling_ref.ura`
+
+fun main() {
+    const outer = 10;
+    let r = &outer;
+
+    {
+        const inner = 42;
+        r = &inner; // `inner` será destruído ao fechar este bloco `}`
+    }
+
+    println(*r);    // ERRO E0304: `r` apontaria para memória já liberada na stack!
+}

@@ -45,6 +45,37 @@ fn jit_executes_fibonacci_example() {
 }
 
 #[test]
+fn jit_executes_all_other_valid_examples() {
+    let basics = eval_jit("examples/basics.ura", &fs::read_to_string("examples/basics.ura").unwrap());
+    assert!(basics.contains("Linguagem: Uranio\n"));
+    assert!(basics.contains("Soma: 59\n"));
+
+    let cf = eval_jit(
+        "examples/control_flow.ura",
+        &fs::read_to_string("examples/control_flow.ura").unwrap(),
+    );
+    assert!(cf.contains("soma 1..=10 = 55\n"));
+    assert!(cf.contains("primeiro multiplo de 7 > 50 = 56\n"));
+
+    let enums = eval_jit(
+        "examples/enums_match.ura",
+        &fs::read_to_string("examples/enums_match.ura").unwrap(),
+    );
+    assert!(enums.contains("Resultado: 20\n"));
+    assert!(enums.contains("Erro: divisao por zero!\n"));
+
+    let own = eval_jit(
+        "examples/ownership_borrows.ura",
+        &fs::read_to_string("examples/ownership_borrows.ura").unwrap(),
+    );
+    assert!(own.contains("Point = 15, 40\n"));
+    assert!(own.contains("Idade (campo nao movido): 36\n"));
+
+    let primes = eval_jit("examples/primes.ura", &fs::read_to_string("examples/primes.ura").unwrap());
+    assert_eq!(primes, "Primos ate 10_000: 1229\n");
+}
+
+#[test]
 fn jit_executes_strings_ownership_moves_and_conditional_drops() {
     let src = r#"
         fun consume(s: string): void {

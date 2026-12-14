@@ -1,0 +1,19 @@
+// Erro esperado: E0209 — `match` não-exaustivo (falta cobrir `TrafficLight::Yellow`)
+// Teste com: `uranio check examples/errors/non_exhaustive_match.ura`
+
+enum TrafficLight {
+    Red,
+    Yellow,
+    Green,
+}
+
+fun can_go(light: TrafficLight): bool {
+    match light {
+        TrafficLight::Red => false,
+        TrafficLight::Green => true,
+    }
+}
+
+fun main() {
+    println(can_go(TrafficLight::Green));
+}
