@@ -139,7 +139,8 @@ fn write_single<W: std::io::Write>(
     };
 
     let config = Config::default().with_color(color);
-    let mut builder = Report::build(kind, (diag.primary_span.file_id, diag.primary_span.range()))
+    let primary_range = span_to_char_range(source_map, diag.primary_span);
+    let mut builder = Report::build(kind, (diag.primary_span.file_id, primary_range.clone()))
         .with_config(config)
         .with_code(diag.code)
         .with_message(&diag.message);
@@ -150,7 +151,7 @@ fn write_single<W: std::io::Write>(
             Severity::Warning => Color::Yellow,
         };
         builder = builder.with_label(
-            Label::new((diag.primary_span.file_id, diag.primary_span.range()))
+            Label::new((diag.primary_span.file_id, primary_range))
                 .with_message(&diag.message)
                 .with_color(primary_color),
         );
@@ -161,8 +162,9 @@ fn write_single<W: std::io::Write>(
                 (Severity::Warning, LabelStyle::Primary) => Color::Yellow,
                 (_, LabelStyle::Secondary) => Color::Blue,
             };
+            let range = span_to_char_range(source_map, label.span);
             builder = builder.with_label(
-                Label::new((label.span.file_id, label.span.range()))
+                Label::new((label.span.file_id, range))
                     .with_message(&label.message)
                     .with_color(label_color),
             );
@@ -178,6 +180,17 @@ fn write_single<W: std::io::Write>(
 
     let cache = SourceMapCache::new(source_map);
     let _ = builder.finish().write(cache, writer);
+}
+
+/// Converte um `Span` em byte-offsets para offsets de caracteres (`char`),
+/// que é o sistema de coordenadas usado pelo `ariadne` (essencial para UTF-8/acentos).
+fn span_to_char_range(source_map: &SourceMap, span: Span) -> std::ops::Range<usize> {
+    let src = &source_map.get(span.file_id).source;
+    let start_byte = span.start.min(src.len());
+    let end_byte = span.end.min(src.len());
+    let start = src[..start_byte].chars().count();
+    let end = src[..end_byte].chars().count();
+    start..end
 }
 
 struct SourceMapCache<'a> {

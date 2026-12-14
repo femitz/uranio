@@ -1,14 +1,14 @@
 use std::fs;
 
 use uranio::ast::UnaryOp;
-use uranio::check_source;
 use uranio::diagnostics::render_diagnostics;
 use uranio::sema::hir::{HirExprKind, HirStmtKind};
 use uranio::span::SourceMap;
+use uranio::typecheck_source;
 
 fn check_ok(name: &str, src: &str) -> uranio::sema::hir::HirProgram {
     let mut sm = SourceMap::new();
-    let res = check_source(&mut sm, name, src);
+    let res = typecheck_source(&mut sm, name, src);
     assert!(
         res.diagnostics.is_empty(),
         "expected no diagnostics for {name}, got:\n{}",
@@ -19,7 +19,7 @@ fn check_ok(name: &str, src: &str) -> uranio::sema::hir::HirProgram {
 
 fn check_err_codes(name: &str, src: &str) -> (Vec<&'static str>, String) {
     let mut sm = SourceMap::new();
-    let res = check_source(&mut sm, name, src);
+    let res = typecheck_source(&mut sm, name, src);
     let rendered = render_diagnostics(&res.diagnostics, &sm, false);
     let codes = res.diagnostics.iter().map(|d| d.code).collect();
     (codes, rendered)

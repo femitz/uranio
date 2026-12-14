@@ -6,8 +6,9 @@ use clap::{Parser, Subcommand};
 
 use uranio::diagnostics::eprint_diagnostics;
 use uranio::lexer;
+use uranio::mir;
 use uranio::span::SourceMap;
-use uranio::{check_source, parse_source};
+use uranio::{check_source, parse_source, typecheck_source};
 
 #[derive(Parser)]
 #[command(name = "uranio", version, about = "The Uranio programming language compiler")]
@@ -24,7 +25,9 @@ enum Command {
     DumpAst { file: PathBuf },
     /// Executa o Type Checker e imprime a HIR tipada
     DumpHir { file: PathBuf },
-    /// Verifica sintaxe e tipos (e, na Fase 3, o Borrow Checker NLL)
+    /// Executa MIR lowering + Borrow Checker NLL + Drop Elaboration e imprime o MIR
+    DumpMir { file: PathBuf },
+    /// Verifica sintaxe, tipos e Borrow Checker NLL completo
     Check { file: PathBuf },
 }
 
@@ -35,6 +38,7 @@ fn main() -> ExitCode {
         Command::Lex { file } => run_lex(file),
         Command::DumpAst { file } => run_dump_ast(file),
         Command::DumpHir { file } => run_dump_hir(file),
+        Command::DumpMir { file } => run_dump_mir(file),
         Command::Check { file } => run_check(file),
     }
 }
@@ -97,7 +101,7 @@ fn run_dump_hir(file: PathBuf) -> ExitCode {
     };
 
     let mut source_map = SourceMap::new();
-    let res = check_source(&mut source_map, name, src);
+    let res = typecheck_source(&mut source_map, name, src);
 
     if !res.diagnostics.is_empty() {
         eprint_diagnostics(&res.diagnostics, &source_map);
@@ -106,6 +110,25 @@ fn run_dump_hir(file: PathBuf) -> ExitCode {
 
     if let Some(hir) = res.hir {
         println!("{hir:#?}");
+    }
+    ExitCode::SUCCESS
+}
+
+fn run_dump_mir(file: PathBuf) -> ExitCode {
+    let Ok((name, src)) = read_source(&file) else {
+        return ExitCode::FAILURE;
+    };
+
+    let mut source_map = SourceMap::new();
+    let res = check_source(&mut source_map, name, src);
+
+    if !res.diagnostics.is_empty() {
+        eprint_diagnostics(&res.diagnostics, &source_map);
+        return ExitCode::FAILURE;
+    }
+
+    if let Some(mir_prog) = res.mir {
+        print!("{}", mir::pretty::format_program(&mir_prog));
     }
     ExitCode::SUCCESS
 }
@@ -123,7 +146,7 @@ fn run_check(file: PathBuf) -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let fn_count = res.hir.as_ref().map_or(0, |h| h.functions.len());
-    println!("ok: `{name}` type-checked successfully ({fn_count} functions/methods)");
+    let fn_count = res.mir.as_ref().map_or(0, |m| m.bodies.len());
+    println!("ok: `{name}` passed type & borrow checking ({fn_count} MIR bodies)");
     ExitCode::SUCCESS
 }
