@@ -1,0 +1,10 @@
+[package]
+name = "uranio"
+version = "0.1.0"
+edition = "2024"
+description = "The Uranio programming language compiler (Rust + MIR Borrow Checker + Cranelift)"
+license = "MIT"
+
+[dependencies]
+ariadne = "0.5"
+clap = { version = "4.5", features = ["derive"] }

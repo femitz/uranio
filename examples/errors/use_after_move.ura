@@ -1,0 +1,11 @@
+// Erro esperado: E0301 — use of moved value `name`
+
+fun consume(s: string): void {
+    println(s);
+}
+
+fun main() {
+    const name = "Uranio";
+    consume(name);  // posse movida aqui (`string` não é Copy)
+    println(name);  // ERRO E0301: `name` já foi movido
+}

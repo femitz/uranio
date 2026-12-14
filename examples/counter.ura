@@ -1,0 +1,47 @@
+// Exemplo completo: struct, impl, enum, match e Borrow Checker NLL
+
+struct Counter {
+    value: i64,
+}
+
+impl Counter {
+    fun new(start: i64): Self {
+        Counter { value: start }
+    }
+
+    fun inc(&mut self, delta: i64): void {
+        self.value += delta;
+    }
+
+    fun get(&self): i64 {
+        self.value
+    }
+}
+
+enum Status {
+    Ok(i64),
+    Overflow,
+}
+
+fun classify(c: &Counter): Status {
+    if c.get() > 100 {
+        Status::Overflow
+    } else {
+        Status::Ok(c.get())
+    }
+}
+
+fun main() {
+    let counter = Counter::new(10);
+    counter.inc(25);
+
+    const r = &counter;
+    const status = classify(r); // último uso de `r` — NLL encerra o borrow aqui
+
+    counter.inc(5);             // válido: `r` já não está mais ativo
+
+    match status {
+        Status::Ok(v) => println(v),
+        Status::Overflow => println(-1),
+    };
+}

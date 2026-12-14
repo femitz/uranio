@@ -1,0 +1,22 @@
+// Erro esperado: E0302 — cannot borrow `counter` as mutable because it is also borrowed as immutable
+
+struct Counter {
+    value: i64,
+}
+
+impl Counter {
+    fun inc(&mut self, delta: i64): void {
+        self.value += delta;
+    }
+
+    fun get(&self): i64 {
+        self.value
+    }
+}
+
+fun main() {
+    let counter = Counter { value: 10 };
+    const r = &counter;     // borrow imutável começa aqui
+    counter.inc(5);         // ERRO E0302: conflito com `r` ainda vivo
+    println(r.get());       // `r` ainda é usado aqui
+}
