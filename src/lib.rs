@@ -2,11 +2,14 @@ pub mod ast;
 pub mod diagnostics;
 pub mod lexer;
 pub mod parser;
+pub mod sema;
 pub mod span;
+pub mod types;
 
 use crate::ast::Program;
 use crate::diagnostics::Diagnostic;
 use crate::lexer::token::Token;
+use crate::sema::hir::HirProgram;
 use crate::span::{FileId, SourceMap};
 
 pub struct FrontendResult {
@@ -16,7 +19,14 @@ pub struct FrontendResult {
     pub diagnostics: Vec<Diagnostic>,
 }
 
-/// Executa o frontend completo (Lexer + Parser) em um arquivo carregado no `SourceMap`.
+pub struct CheckResult {
+    pub file_id: FileId,
+    pub program: Program,
+    pub hir: Option<HirProgram>,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+/// Executa o frontend (Lexer + Parser) em um arquivo carregado no `SourceMap`.
 pub fn parse_source(
     source_map: &mut SourceMap,
     name: impl Into<String>,
@@ -36,6 +46,35 @@ pub fn parse_source(
         file_id,
         tokens,
         program: parse_out.program,
+        diagnostics,
+    }
+}
+
+/// Executa Lexer + Parser + Análise Semântica/Type Checker.
+pub fn check_source(
+    source_map: &mut SourceMap,
+    name: impl Into<String>,
+    source: impl Into<String>,
+) -> CheckResult {
+    let front = parse_source(source_map, name, source);
+    let mut diagnostics = front.diagnostics;
+
+    if !diagnostics.is_empty() {
+        return CheckResult {
+            file_id: front.file_id,
+            program: front.program,
+            hir: None,
+            diagnostics,
+        };
+    }
+
+    let sema_out = sema::check(&front.program);
+    diagnostics.extend(sema_out.diagnostics);
+
+    CheckResult {
+        file_id: front.file_id,
+        program: front.program,
+        hir: Some(sema_out.hir),
         diagnostics,
     }
 }

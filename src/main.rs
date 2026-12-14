@@ -6,8 +6,8 @@ use clap::{Parser, Subcommand};
 
 use uranio::diagnostics::eprint_diagnostics;
 use uranio::lexer;
-use uranio::parse_source;
 use uranio::span::SourceMap;
+use uranio::{check_source, parse_source};
 
 #[derive(Parser)]
 #[command(name = "uranio", version, about = "The Uranio programming language compiler")]
@@ -22,7 +22,9 @@ enum Command {
     Lex { file: PathBuf },
     /// Faz o parsing de um arquivo .ura e imprime a AST
     DumpAst { file: PathBuf },
-    /// Verifica sintaxe (e, nas próximas fases, tipos e borrow checker)
+    /// Executa o Type Checker e imprime a HIR tipada
+    DumpHir { file: PathBuf },
+    /// Verifica sintaxe e tipos (e, na Fase 3, o Borrow Checker NLL)
     Check { file: PathBuf },
 }
 
@@ -32,6 +34,7 @@ fn main() -> ExitCode {
     match cli.command {
         Command::Lex { file } => run_lex(file),
         Command::DumpAst { file } => run_dump_ast(file),
+        Command::DumpHir { file } => run_dump_hir(file),
         Command::Check { file } => run_check(file),
     }
 }
@@ -88,19 +91,39 @@ fn run_dump_ast(file: PathBuf) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn run_check(file: PathBuf) -> ExitCode {
+fn run_dump_hir(file: PathBuf) -> ExitCode {
     let Ok((name, src)) = read_source(&file) else {
         return ExitCode::FAILURE;
     };
 
     let mut source_map = SourceMap::new();
-    let res = parse_source(&mut source_map, name.clone(), src);
+    let res = check_source(&mut source_map, name, src);
 
     if !res.diagnostics.is_empty() {
         eprint_diagnostics(&res.diagnostics, &source_map);
         return ExitCode::FAILURE;
     }
 
-    println!("ok: `{name}` parsed successfully ({} top-level items)", res.program.items.len());
+    if let Some(hir) = res.hir {
+        println!("{hir:#?}");
+    }
+    ExitCode::SUCCESS
+}
+
+fn run_check(file: PathBuf) -> ExitCode {
+    let Ok((name, src)) = read_source(&file) else {
+        return ExitCode::FAILURE;
+    };
+
+    let mut source_map = SourceMap::new();
+    let res = check_source(&mut source_map, name.clone(), src);
+
+    if !res.diagnostics.is_empty() {
+        eprint_diagnostics(&res.diagnostics, &source_map);
+        return ExitCode::FAILURE;
+    }
+
+    let fn_count = res.hir.as_ref().map_or(0, |h| h.functions.len());
+    println!("ok: `{name}` type-checked successfully ({fn_count} functions/methods)");
     ExitCode::SUCCESS
 }
