@@ -23,6 +23,7 @@ pub struct Location {
 #[derive(Debug, Clone)]
 pub struct MirProgram {
     pub types: TypeArena,
+    pub consts: Vec<ConstValue>,
     pub bodies: Vec<Body>,
 }
 

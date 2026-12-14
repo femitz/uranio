@@ -1,5 +1,6 @@
 pub mod ast;
 pub mod borrowck;
+pub mod codegen;
 pub mod diagnostics;
 pub mod lexer;
 pub mod mir;

@@ -7,6 +7,11 @@ use crate::span::Span;
 use crate::types::{Type, TypeArena, TypeId};
 
 pub fn lower_program(hir: &HirProgram) -> MirProgram {
+    let consts = hir
+        .consts
+        .iter()
+        .map(|c| eval_const_expr(&c.value, &hir.types))
+        .collect();
     let mut bodies = Vec::with_capacity(hir.functions.len());
     for func in &hir.functions {
         let builder = MirBuilder::new(&hir.types, func);
@@ -14,7 +19,23 @@ pub fn lower_program(hir: &HirProgram) -> MirProgram {
     }
     MirProgram {
         types: hir.types.clone(),
+        consts,
         bodies,
+    }
+}
+
+fn eval_const_expr(expr: &HirExpr, types: &TypeArena) -> ConstValue {
+    match &expr.kind {
+        HirExprKind::Literal(lit) => literal_to_const(lit, expr.ty),
+        HirExprKind::Unary {
+            op: UnaryOp::Neg,
+            operand,
+        } => match eval_const_expr(operand, types) {
+            ConstValue::Int(v, ty) => ConstValue::Int((-(v as i64)) as u64 as u128, ty),
+            ConstValue::Float(v, ty) => ConstValue::Float(-v, ty),
+            other => other,
+        },
+        _ => ConstValue::Int(0, types.i64_ty),
     }
 }
 
